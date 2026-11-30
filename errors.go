@@ -99,9 +99,24 @@ func NewValidationError(op, msg string) *Error {
 // NewTransportError 构造传输失败的 *Error
 func NewTransportError(platform Platform, op string, err error) *Error {
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-		return &Error{Platform: platform, Operation: op, Kind: KindTransport, Retryable: false, Err: err}
+		return &Error{Platform: platform, Operation: op, Kind: KindTransport, Retryable: false, Message: transportMessage(err)}
 	}
-	return &Error{Platform: platform, Operation: op, Kind: KindTransport, Retryable: true, Err: err}
+	return &Error{Platform: platform, Operation: op, Kind: KindTransport, Retryable: true, Message: transportMessage(err)}
+}
+
+// transportMessage keeps transport failures useful for logs without exposing
+// request URLs, which may contain platform credentials.
+func transportMessage(err error) string {
+	if err == nil {
+		return "transport request failed"
+	}
+	if errors.Is(err, context.Canceled) {
+		return "request canceled"
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return "request deadline exceeded"
+	}
+	return "transport request failed"
 }
 
 // NewHTTPError 构造非 2xx HTTP 响应的 *Error，并基于状态码决定是否可重试
